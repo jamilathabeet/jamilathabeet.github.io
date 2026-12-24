@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!--MADAR-UI v=62 api=51-->
+<!--MADAR-UI v=63 api=51-->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -129,7 +129,7 @@ details.achd{border:1px solid var(--ln);border-radius:12px;padding:10px 12px;mar
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg" aria-labelledby="dlg-t"></dialog>
 <script>
-var UI_V=62;
+var UI_V=63;
 (function(){'use strict';
 var S=null,Q={},ED=null,IMP=null,REP=null,FLT={};
 var IC={miss:'<path d="M9 4h6v3H9z"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2"/><path d="M12 11v4"/><path d="M12 18h.01"/>',grid:'<path d="M4 5h16v14H4z"/><path d="M4 10h16M4 15h16M10 5v14"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',admin:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M17 8h5M19.5 5.5v5"/>',tech:'<path d="M4 5h16v11H4z"/><path d="M8 20h8M12 16v4M8 10l2 2 4-4"/>',stu:'<path d="M12 3l10 5-10 5L2 8z"/><path d="M6 10v5c3 3 9 3 12 0v-5"/>',stats:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',work:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2 2 4-4"/>',reports:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',col:'<path d="M9 4v16M15 9l-3 3 3 3"/><rect x="3" y="4" width="18" height="16" rx="2"/>',print:'<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="6" y="14" width="12" height="7"/>',plus:'<path d="M12 5v14M5 12h14"/>',up:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',srch:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'};
@@ -551,7 +551,7 @@ try{var r2=await call('api_save','mgrp',MG.id,JSON.stringify({kind:'morn',cfg:{g
 function pgMorn(){if(Q.moV==='grp')return pgMgrp();if(!S.types.morn)return'<section class="card"><h2>متابعة الطابور الصباحي</h2><p class="msg err">تحتاج هذه الصفحة تحديث ملف الخادم (Gs) مرة واحدة من صفحة الملفات، ثم إعادة فتح المنصة.</p></section>';
 if(Q.moV==='rep')return moTabs()+moRep();
 var dt=Q.mo||(Q.mo=S.today);moInit(dt);var G=moAll(),all=G.all,c=moCnt(all),w=dowOf(dt),grp=String(MO.grp||'').split('\n').filter(Boolean),lv=G.leave;
-var h=moTabs()+'<section class="card"><div class="row"><h2 class="sp">'+esc(LB('t.admin.morn','')||'متابعة الطابور الصباحي')+'</h2><button class="btn gh sm" id="mo-prev" aria-label="يوم العمل السابق">›</button><label class="fl">اليوم<input class="f" type="date" id="mo-d" value="'+esc(dt)+'"></label><button class="btn gh sm" id="mo-next" aria-label="يوم العمل التالي">‹</button><button class="btn gh sm" id="mo-ref">تحديث</button><button class="btn gh sm" data-print="1">'+ic('print')+'طباعة</button>'+(S.canEdit&&S.types.mgrp?'<button class="btn gh sm" data-mo-v="grp">✎ تعديل المجموعات</button>':'')+'</div>'
+var h=moTabs()+'<section class="card"><div class="row"><h2 class="sp">'+esc(LB('t.admin.morn','')||'متابعة الطابور الصباحي')+'</h2><button class="btn gh sm" id="mo-prev" aria-label="يوم العمل السابق">›</button><label class="fl">اليوم<input class="f" type="date" id="mo-d" value="'+esc(dt)+'"></label><button class="btn gh sm" id="mo-next" aria-label="يوم العمل التالي">‹</button><button class="btn gh sm" id="mo-ref">تحديث</button><button class="btn gh sm" data-print="1">'+ic('print')+'طباعة</button>'+(S.canEdit?'<button class="btn gh sm" data-mo-v="grp">✎ تعديل المجموعات</button>':'')+'</div>'
 +'<p class="mut">'+(w<5?WD[w][1]:w===5?'الجمعة':'السبت')+' '+fd(dt)+(w>4?' · يوم عطلة':'')+' · الهيئة التدريسية على رأس العمل ('+c.n+')، مرتبة حسب التخصص'+(lv.p||lv.m||lv.x?' · لا تظهر: '+[lv.p?lv.p+' في إجازة':'',lv.m?lv.m+' منتدبة':'',lv.x?lv.x+' غير مشمولة بالمتابعة':''].filter(Boolean).join(' و'):'')+'</p>'
 +'<div class="row ed-only mol"><button class="btn gh sm" id="mo-link">'+ic('link')+'نسخ رابط نموذج الطابور للمعلمات الأوائل</button><span class="mut">تختار المعلمة الأولى تخصصها وتحدّد حضور معلماته، فتصل المتابعة هنا بتاريخ اليوم، وتتابعين أنتِ الجميع.</span></div>'
 +(S.mornUrl?'<div class="row ed-only chl"><span class="mut">رابط النموذج:</span><input class="f" dir="ltr" readonly id="mo-url" value="'+esc(S.mornUrl)+'" aria-label="رابط نموذج الطابور"><a class="btn gh sm" href="'+esc(S.mornUrl)+'" target="_blank" rel="noopener">فتح النموذج</a></div>':'')
@@ -561,7 +561,7 @@ var h=moTabs()+'<section class="card"><div class="row"><h2 class="sp">'+esc(LB('
 h+='<section class="card"><div class="row np mot"><input class="f" id="mo-q" placeholder="ابحثي باسم المعلمة أو التخصص…" value="'+esc(MO.q||'')+'" aria-label="بحث باسم المعلمة أو التخصص"><button class="btn gh sm ed-only" data-mo-all="*">✓ الجميع حاضرات</button><button class="btn gh sm ed-only" id="mo-clr">إلغاء التحديد</button></div><div class="chips np" id="mo-ch" role="group" aria-label="تصفية">'+moChips(all)+'</div>';
 var any=false;G.forEach(function(g){var Rr=g.R.filter(function(r){return moMatch(r)});if(!Rr.length)return;any=true;var gc=moCnt(g.R),q=(MO.q||'').trim(),gh=q&&!Rr.some(function(r){return r.n.indexOf(q)>=0||r.sp.indexOf(q)>=0});h+='<div class="mog" data-mog="'+esc(g.k)+'"'+(gh?' hidden':'')+'><div class="mogh"><h3>'+esc(g.label)+' <span class="mut">('+g.R.length+')</span></h3><span class="mut mogc">تم '+gc.done+' من '+gc.tot+'</span><button type="button" class="btn gh sm ed-only" data-mo-all="'+esc(g.k)+'">✓ الكل حاضرات</button></div><div class="mocs">'+Rr.map(moCard).join('')+'</div></div>'});
 if(!any)h+='<p class="empty">لا توجد معلمات بهذا التصنيف.</p>';
-h+='</section><div class="mobar np ed-only"><span id="mo-st">'+moBarTxt()+'</span><button class="btn" id="mo-save">حفظ متابعة اليوم</button></div>';
+h+='</section><div class="mobar np ed-only"><span id="mo-st">'+moBarTxt()+'</span><span class="row" style="gap:6px">'+(S.canEdit?'<button class="btn gh" data-mo-v="grp">✎ تعديل المجموعات</button>':'')+'<button class="btn" id="mo-save">حفظ متابعة اليوم</button></span></div>';
 return h}
 // تحديث البطاقة والأرقام بعد كل ضغطة دون إعادة رسم الصفحة (يبقى موضع التمرير)
 function moRepaint(card,n,focus){var G=moAll(),all=G.all,r=null,gk='';G.forEach(function(g){g.R.forEach(function(x){if(x.n===n){r=x;gk=g.k}})});var nc=null;
