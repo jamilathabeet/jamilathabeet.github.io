@@ -1,4 +1,4 @@
-// MADAR-SERVER v=72
+// MADAR-SERVER v=73
 /**
  * مدار · الإدارة والمتابعة المدرسية — الإصدار ٢٢
  * مدرسة جميلة بنت ثابت للتعليم الأساسي (١–٨)
@@ -294,7 +294,9 @@ var TYPES = {
     ['desc', 'نبذة بسيطة', 'ta'],
     ['ph', 'الصور', 'ph'],
     ['pdf', 'ملفات PDF', 'pf'],
-    ['links', 'الروابط (رابط في كل سطر)', 'ta']
+    ['links', 'الروابط (رابط في كل سطر)', 'ta'],
+    ['auto', 'مصدر الإنجاز التلقائي', 't'],
+    ['off', 'مخفي من الملف', 't']
   ]},
   portc: { sec: '', hide: 1, own: 1, t: 'غلاف ملف الإنجاز', one: 'غلاف ملف الإنجاز', key: ['kind'], f: [
     ['kind', 'النوع', 't', null, 1],
@@ -951,6 +953,14 @@ function clean_(type, d) {
 function keyOf_(type, d) {
   return TYPES[type].key.map(function (k) { return type === 'res' && k === 'subject' ? subjK_(d[k]) : dig_(inv_(d[k])).replace(/\s+/g, ' ').trim().toLowerCase(); }).join('|');
 }
+// التعديل من نسخة أقدم من المنصة لا يمحو خانات لا تعرفها: ما لم ترسله النسخة (_f = الخانات التي تعرفها) يبقى كما كان
+function keepOld_(type, sent, d, oldJson) {
+  var od = {}; try { od = JSON.parse(oldJson) || {}; } catch (e) { return d; }
+  var T = TYPES[type], known = {}, f = sent && Array.isArray(sent._f) ? sent._f : null;
+  T.f.concat(T.fu ? FU : []).forEach(function (c) { if (!f || f.indexOf(c[0]) >= 0) known[c[0]] = 1; });
+  Object.keys(od).forEach(function (k) { if (!known[k] && d[k] == null && od[k] != null) d[k] = od[k]; });
+  return d;
+}
 function summary_(type, d) {
   var T = TYPES[type];
   if (T.own) return 'سجل خاص';
@@ -963,7 +973,7 @@ function log_(email, action, type, id, sum) {
 // حفظ سجل جديد أو تعديل سجل موجود. base = وقت آخر تعديل كما رآه المستخدم، لمنع الكتابة فوق تعديل زميلة.
 function api_save_(type, id, json, base) {
   var email = editor_(); ownGuard_(type);
-  var d = clean_(type, JSON.parse(json)), key = keyOf_(type, d);
+  var sent = JSON.parse(json), d = clean_(type, sent), key = keyOf_(type, d);
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sh = ss_().getSheetByName('records'), n = sh.getLastRow();
@@ -978,6 +988,7 @@ function api_save_(type, id, json, base) {
     if (id) {
       if (at < 0) throw new Error('السجل غير موجود. ربما حُذف.');
       if (base && tsStr_(rows[at][5]) !== base) throw new Error('عدّلت زميلة هذا السجل قبل قليل. أعيدي فتحه لتري آخر نسخة.');
+      d = keepOld_(type, sent, d, rows[at][2]);
       sh.getRange(at + 2, 3, 1, 1).setValue(JSON.stringify(d));
       sh.getRange(at + 2, 6, 1, 2).setValues([[t, email]]);
       if (type === 'round') phTrash_(rows[at][2], d.ph);
@@ -1020,6 +1031,7 @@ function api_bulk_(type, json) {
       var at = it.id ? byId[it.id] : byKey[it.key];
       if (at != null && byKey[it.key] != null && byKey[it.key] !== at) throw new Error('هذا السجل موجود من قبل: ' + (it.d.teacher || ''));
       if (at != null) {
+        keepOld_(type, null, it.d, rows[at][2]);
         sh.getRange(at + 2, 3, 1, 1).setValue(JSON.stringify(it.d));
         sh.getRange(at + 2, 6, 1, 2).setValues([[t, email]]);
         out.push({ id: String(rows[at][0]), type: type, d: it.d, ca: tsStr_(rows[at][3]), cb: String(rows[at][4]), ua: t, ub: email });
