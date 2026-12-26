@@ -1,4 +1,4 @@
-// MADAR-SERVER v=71
+// MADAR-SERVER v=72
 /**
  * مدار · الإدارة والمتابعة المدرسية — الإصدار ٢٢
  * مدرسة جميلة بنت ثابت للتعليم الأساسي (١–٨)
@@ -284,6 +284,24 @@ var TYPES = {
     ['sup', 'الدعم المقدم', 'ta'],
     ['recs', 'التوصيات', 'ta'],
     ['act', 'ما نفّذتُه من التوصيات وأدلته', 'ta']
+  ]},
+  // ملف إنجاز مالكة المنصة: خاص بها كذلك، وصوره وملفاته في مجلد مستقل لا يصل إليه أي حساب آخر
+  port: { sec: '', hide: 1, own: 1, t: 'ملف إنجازي', one: 'إنجاز', key: ['title', 'date'], f: [
+    ['title', 'عنوان الإنجاز', 't', null, 1, 1],
+    ['date', 'التاريخ', 'd', null, 1, 1],
+    ['term', 'الفصل الدراسي', 's', ['الفصل الأول', 'الفصل الثاني'], 0, 1],
+    ['cat', 'المجال', 's', ['القيادة والتخطيط', 'المتابعة الإدارية', 'المتابعة الفنية', 'الإنماء المهني', 'التحصيل الدراسي', 'شؤون الطلبة', 'الأنشطة والفعاليات', 'المبادرات والمشاريع', 'الشراكة مع الأسرة والمجتمع', 'التكريم والشهادات', 'أخرى'], 0, 1],
+    ['desc', 'نبذة بسيطة', 'ta'],
+    ['ph', 'الصور', 'ph'],
+    ['pdf', 'ملفات PDF', 'pf'],
+    ['links', 'الروابط (رابط في كل سطر)', 'ta']
+  ]},
+  portc: { sec: '', hide: 1, own: 1, t: 'غلاف ملف الإنجاز', one: 'غلاف ملف الإنجاز', key: ['kind'], f: [
+    ['kind', 'النوع', 't', null, 1],
+    ['name', 'الاسم كما يظهر على الغلاف', 't'],
+    ['job', 'المسمى الوظيفي', 't'],
+    ['intro', 'نبذة تعريفية على الغلاف (اختيارية)', 'ta'],
+    ['ph', 'صورة الغلاف (اختيارية)', 'ph']
   ]}
 };
 
@@ -815,6 +833,19 @@ function clean_(type, d) {
       if (ids.length) o[k] = ids;
       return;
     }
+    if (tp === 'pf') {
+      var pfl = v; if (typeof pfl === 'string') { try { pfl = JSON.parse(pfl || '[]'); } catch (e) { pfl = []; } }
+      var fs = [], idOk = function (x) { return /^[A-Za-z0-9_-]{20,80}$/.test(String(x || '')); };
+      (Array.isArray(pfl) ? pfl : []).forEach(function (x) {
+        if (!x || !idOk(x.id) || fs.length >= 5 || fs.some(function (y) { return y.id === x.id; })) return;
+        var q = { id: String(x.id), n: String(x.n || '').replace(/\s+/g, ' ').trim().slice(0, 120) || 'ملف PDF' };
+        if (idOk(x.t)) q.t = String(x.t);
+        if (Number(x.p) >= 1 && Number(x.p) <= 5000) q.p = Math.floor(Number(x.p));
+        fs.push(q);
+      });
+      if (fs.length) o[k] = fs;
+      return;
+    }
     if (tp === 'sv') {
       var sv = {};
       if (v && typeof v === 'object') Object.keys(v).forEach(function (i) { if (/^i\d{1,2}$/.test(i) && /^[1-5]$/.test(String(v[i]))) sv[i] = +v[i]; });
@@ -950,6 +981,7 @@ function api_save_(type, id, json, base) {
       sh.getRange(at + 2, 3, 1, 1).setValue(JSON.stringify(d));
       sh.getRange(at + 2, 6, 1, 2).setValues([[t, email]]);
       if (type === 'round') phTrash_(rows[at][2], d.ph);
+      if (type === 'port' || type === 'portc') ptTrash_(rows[at][2], d);
       log_(email, 'تعديل', type, id, summary_(type, d));
       if (type === 'staff') refreshPermitSafe_();
       if (type === 'mgrp') refreshMornSafe_();
@@ -1573,29 +1605,40 @@ function api_decide_(id, decision) {
 
 /* ===================== صور مشاهد الجولات ===================== */
 // تُحفظ الصور في مجلد «مدار - صور الجولات» داخل مجلد المنصة في Drive، ويحفظ السجل معرّفاتها فقط.
-function phFolder_() {
-  var props = PropertiesService.getScriptProperties(), id = props.getProperty('PH_FOLDER'), f = null;
+function subFolder_(prop, name) {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty(prop), f = null;
   if (id) { try { f = DriveApp.getFolderById(id); if (f.isTrashed()) f = null; } catch (e) { f = null; } }
   if (!f) {
     var root = null; try { root = DriveApp.getFolderById(props.getProperty('FOLDER_ID')); } catch (e2) { root = null; }
-    f = root ? root.createFolder('مدار - صور الجولات') : DriveApp.createFolder('مدار - صور الجولات');
-    props.setProperty('PH_FOLDER', f.getId());
+    f = root ? root.createFolder(name) : DriveApp.createFolder(name);
+    props.setProperty(prop, f.getId());
   }
   return f;
 }
-function inPh_(file) {
-  var id = PropertiesService.getScriptProperties().getProperty('PH_FOLDER'); if (!id) return false;
+function inSub_(file, prop) {
+  var id = PropertiesService.getScriptProperties().getProperty(prop); if (!id) return false;
   var it = file.getParents(); while (it.hasNext()) { if (it.next().getId() === id) return true; }
   return false;
 }
-function api_photoUp_(b64, mime) {
-  var email = editor_();
-  if (!b64) throw new Error('لم تصل الصورة.');
+function phFolder_() { return subFolder_('PH_FOLDER', 'مدار - صور الجولات'); }
+function inPh_(file) { return inSub_(file, 'PH_FOLDER'); }
+// ملف إنجاز المالكة: صوره وملفات PDF في مجلد مستقل، ولا تُرفع أو تُقرأ إلا من حسابها
+function ptFolder_() { return subFolder_('PORT_FOLDER', 'مدار - ملف الإنجاز'); }
+function inPt_(file) { return inSub_(file, 'PORT_FOLDER'); }
+function api_photoUp_(b64, mime, kind, name) {
+  var port = kind === 'port', email = port ? owner_() : editor_();
+  if (!b64) throw new Error('لم يصل الملف.');
   mime = String(mime || 'image/jpeg');
-  if (!/^image\/(jpeg|png|webp)$/.test(mime)) throw new Error('نوع الصورة غير مدعوم. استخدمي JPG أو PNG.');
+  var pdf = port && mime === 'application/pdf';
+  if (!pdf && !/^image\/(jpeg|png|webp)$/.test(mime)) throw new Error('نوع الصورة غير مدعوم. استخدمي JPG أو PNG.');
   var bytes = Utilities.base64Decode(String(b64).replace(/^data:[^,]+,/, ''));
-  if (bytes.length > 5 * 1024 * 1024) throw new Error('الصورة كبيرة جدًا (الحد ٥ ميغابايت).');
-  var f = phFolder_().createFile(Utilities.newBlob(bytes, mime, 'جولة ' + now_().replace(/[:T ]/g, '-') + (mime === 'image/png' ? '.png' : '.jpg')));
+  if (pdf) {
+    if (bytes.length > 15 * 1024 * 1024) throw new Error('ملف PDF كبير (الحد ١٥ ميغابايت).');
+    if (bytes[0] !== 37 || bytes[1] !== 80 || bytes[2] !== 68 || bytes[3] !== 70) throw new Error('الملف ليس بصيغة PDF.');
+  } else if (bytes.length > 5 * 1024 * 1024) throw new Error('الصورة كبيرة جدًا (الحد ٥ ميغابايت).');
+  var nm = port ? String(name || '').replace(/[\\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 100) : '';
+  var fn = pdf ? (nm.replace(/\.pdf$/i, '') || 'ملف') + '.pdf' : (port ? 'إنجاز ' : 'جولة ') + now_().replace(/[:T ]/g, '-') + (mime === 'image/png' ? '.png' : '.jpg');
+  var f = (port ? ptFolder_() : phFolder_()).createFile(Utilities.newBlob(bytes, mime, fn));
   try { f.setDescription('رفعتها: ' + email); } catch (e) {}
   return JSON.stringify({ id: f.getId() });
 }
@@ -1604,9 +1647,23 @@ function api_photo_(id) {
   id = String(id || '');
   if (!/^[A-Za-z0-9_-]{20,80}$/.test(id)) throw new Error('معرّف الصورة غير صحيح.');
   var f; try { f = DriveApp.getFileById(id); } catch (e) { f = null; }
-  if (!f || f.isTrashed() || !inPh_(f)) throw new Error('الصورة غير موجودة.');
+  if (!f || f.isTrashed() || !(inPh_(f) || (CUR.role === 'owner' && inPt_(f)))) throw new Error('الصورة غير موجودة.');
   var b = f.getBlob();
   return JSON.stringify({ src: 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()) });
+}
+// عند تعديل إنجاز: ما حُذف منه من صور أو ملفات يُنقل إلى سلة المهملات في Drive
+function ptIds_(d) {
+  var L = Array.isArray(d && d.ph) ? d.ph.slice() : [];
+  (Array.isArray(d && d.pdf) ? d.pdf : []).forEach(function (x) { if (x && x.id) L.push(x.id); if (x && x.t) L.push(x.t); });
+  return L;
+}
+function ptTrash_(oldJson, now) {
+  var od = {}; try { od = JSON.parse(oldJson); } catch (e) { return; }
+  var keep = ptIds_(now);
+  ptIds_(od).forEach(function (id) {
+    if (keep.indexOf(id) >= 0) return;
+    try { var f = DriveApp.getFileById(id); if (inPt_(f)) f.setTrashed(true); } catch (e2) {}
+  });
 }
 // عند تعديل الجولة: الصور التي حُذفت منها تُنقل إلى سلة المهملات في Drive
 function phTrash_(oldJson, now) {
