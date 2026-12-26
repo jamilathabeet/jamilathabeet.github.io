@@ -1,4 +1,4 @@
-// MADAR-SERVER v=74
+// MADAR-SERVER v=75
 /**
  * مدار · الإدارة والمتابعة المدرسية — الإصدار ٢٢
  * مدرسة جميلة بنت ثابت للتعليم الأساسي (١–٨)
@@ -1063,6 +1063,39 @@ function api_bulk_(type, json) {
   } finally { lock.releaseLock(); }
 }
 
+// تحديد المسؤولة وموعد المتابعة لعدة سجلات معًا. لا يتغيّر في السجل إلا هاتان الخانتان.
+function api_assign_(json) {
+  var email = editor_(), list = JSON.parse(json);
+  if (!Array.isArray(list) || !list.length) throw new Error('لا توجد متابعات للحفظ.');
+  if (list.length > 300) throw new Error('عدد المتابعات كبير جدًا (الحد ٣٠٠).');
+  var want = {};
+  list.forEach(function (x) {
+    var o = {}; if (!x || !x.id) throw new Error('متابعة غير معروفة.');
+    if (x.owner != null) o.owner = String(x.owner).replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (x.due != null) { o.due = String(x.due).trim(); if (o.due && !/^\d{4}-\d{2}-\d{2}$/.test(o.due)) throw new Error('موعد غير صحيح: ' + o.due.slice(0, 20)); }
+    want[String(x.id)] = o;
+  });
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = ss_().getSheetByName('records'), n = sh.getLastRow(), t = now_(), out = [], todo = [];
+    (n > 1 ? sh.getRange(2, 1, n - 1, 8).getValues() : []).forEach(function (r, i) {
+      var id = String(r[0]), w = want[id], type = String(r[1]); if (!w || r[7]) return;
+      if (!TYPES[type] || !TYPES[type].fu || TYPES[type].own) throw new Error('هذا القسم ليس له متابعة.');
+      todo.push({ i: i, r: r, w: w, type: type, d: JSON.parse(r[2]) }); delete want[id];
+    });
+    if (Object.keys(want).length) throw new Error('إحدى المتابعات حُذفت. أغلقي النافذة وافتحيها من جديد.');
+    todo.forEach(function (x) {
+      ['owner', 'due'].forEach(function (k) { if (x.w[k] == null) return; if (x.w[k]) x.d[k] = x.w[k]; else delete x.d[k]; });
+      if (!x.d.status) x.d.status = 'قيد التنفيذ';
+      sh.getRange(x.i + 2, 3, 1, 1).setValue(JSON.stringify(x.d));
+      sh.getRange(x.i + 2, 6, 1, 2).setValues([[t, email]]);
+      out.push({ id: String(x.r[0]), type: x.type, d: x.d, ca: tsStr_(x.r[3]), cb: String(x.r[4]), ua: t, ub: email });
+    });
+    log_(email, 'تعديل جماعي', 'task', '', 'تحديد المسؤولة والموعد: ' + out.length + ' متابعة');
+    return JSON.stringify(out);
+  } finally { lock.releaseLock(); }
+}
+
 // استيراد مجموعة سجلات: المكرر يُتجاهل ولا يُستبدل أي سجل سابق.
 function api_import_(type, json) {
   var email = editor_(), list = JSON.parse(json);
@@ -1786,7 +1819,7 @@ function notifyNewPermit_(d) {
 }
 
 var API = {
-  api_boot: api_boot_, api_saveSettings: api_saveSettings_, api_save: api_save_, api_bulk: api_bulk_, api_import: api_import_, api_del: api_del_, api_delRes: api_delRes_,
+  api_boot: api_boot_, api_saveSettings: api_saveSettings_, api_save: api_save_, api_bulk: api_bulk_, api_assign: api_assign_, api_import: api_import_, api_del: api_del_, api_delRes: api_delRes_,
   api_log: api_log_, api_backup: api_backup_, api_decide: api_decide_, api_refreshPermit: api_refreshPermit_, api_chalForm: api_chalForm_, api_permitForm: api_permitForm_, api_mornForm: api_mornForm_,
   api_users: api_users_, api_saveUser: api_saveUser_, api_delUser: api_delUser_, api_changePassword: api_changePassword_,
   api_ocrImport: api_ocrImport_, api_pendingPreq: api_pendingPreq_, api_photoUp: api_photoUp_, api_photo: api_photo_
