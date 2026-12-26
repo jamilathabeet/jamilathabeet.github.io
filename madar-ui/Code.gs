@@ -1,4 +1,4 @@
-// MADAR-SERVER v=73
+// MADAR-SERVER v=74
 /**
  * مدار · الإدارة والمتابعة المدرسية — الإصدار ٢٢
  * مدرسة جميلة بنت ثابت للتعليم الأساسي (١–٨)
@@ -187,13 +187,28 @@ var TYPES = {
     ['section', 'الشعبة', 't', null, 0, 1],
     ['name', 'الاسم (اختياري، لا يظهر في التقارير)', 't']
   ]},
-  scase: { sec: 'stu', t: 'متابعة الطلبة', one: 'حالة طالبة', key: ['student', 'kind', 'date'], fu: 1, f: [
-    ['student', 'الطالبة (الرمز)', 'su', null, 1, 1],
+  scase: { sec: 'stu', t: 'متابعة الطلبة', one: 'حالة طالبة', key: ['student', 'grade', 'section', 'kind', 'date'], fu: 1, f: [
+    ['student', 'رمز الطالبة', 'su', null, 1, 1],
+    ['grade', 'الصف', 't', null, 0, 1],
+    ['section', 'الشعبة', 't', null, 0, 1],
     ['kind', 'نوع الحالة', 's', ['غياب', 'تأخر', 'سلوكية', 'تحصيلية', 'فردية'], 1, 1],
     ['date', 'التاريخ', 'd', null, 1, 1],
     ['days', 'عدد الأيام (للغياب)', 'n'],
     ['desc', 'وصف مختصر', 'ta'],
     ['parent', 'التواصل مع ولي الأمر', 's', ['لم يتم', 'اتصال هاتفي', 'حضور ولي الأمر', 'رسالة'], 0, 1]
+  ]},
+  // التواصل مع أولياء الأمور ولقاءاتهم، والأنشطة والفعاليات
+  fam: { sec: 'stu', t: 'أولياء الأمور والأنشطة', one: 'تواصل أو نشاط', key: ['kind', 'date', 'title', 'grade', 'section', 'student'], f: [
+    ['kind', 'النوع', 's', ['تواصل مع ولي أمر', 'لقاء أولياء الأمور', 'نشاط أو فعالية', 'مشاركة مجتمعية'], 1, 1],
+    ['date', 'التاريخ', 'd', null, 1, 1],
+    ['title', 'الموضوع', 't', null, 1, 1],
+    ['way', 'طريقة التواصل', 's', ['اتصال هاتفي', 'حضور إلى المدرسة', 'رسالة', 'لقاء عن بُعد']],
+    ['grade', 'الصف', 't', null, 0, 1],
+    ['section', 'الشعبة', 't', null, 0, 1],
+    ['student', 'رمز الطالبة (إن كان بشأن طالبة)', 'su'],
+    ['n', 'عدد الحضور', 'n', null, 0, 1],
+    ['by', 'المنفّذة', 'st', null, 0, 1],
+    ['note', 'ما تم أو اتُّفق عليه', 'ta']
   ]},
   res: { sec: 'stats', t: 'نتائج التحصيل', one: 'نتيجة', key: ['year', 'term', 'examNo', 'grade', 'section', 'subject'], f: [
     ['year', 'العام الدراسي', 't', null, 1, 1],
@@ -1007,15 +1022,15 @@ function api_save_(type, id, json, base) {
   } finally { lock.releaseLock(); }
 }
 
-// حفظ جدول متابعة التحضير كاملًا دفعة واحدة: يُعدَّل سجل المعلمة الموجود في التاريخ نفسه، ويُضاف غير الموجود.
+// حفظ كشف كامل دفعة واحدة (متابعة التحضير، أو الغياب اليومي): يُعدَّل سجل المعلمة الموجود في التاريخ نفسه، ويُضاف غير الموجود.
 function api_bulk_(type, json) {
   var email = editor_(), list = JSON.parse(json);
-  if (type !== 'prep') throw new Error('الحفظ الجماعي غير متاح لهذا القسم.');
+  if (type !== 'prep' && type !== 'attend') throw new Error('الحفظ الجماعي غير متاح لهذا القسم.');
   if (!Array.isArray(list) || !list.length) throw new Error('لا توجد صفوف للحفظ.');
   if (list.length > 300) throw new Error('عدد الصفوف كبير جدًا (الحد ٣٠٠).');
   var items = list.map(function (x) { var d = clean_(type, x && x.d); return { id: String(x && x.id || ''), d: d, key: keyOf_(type, d) }; });
   var seen = {};
-  items.forEach(function (it) { if (seen[it.key]) throw new Error('صفان للمعلمة نفسها في التاريخ نفسه: ' + (it.d.teacher || '')); seen[it.key] = 1; });
+  items.forEach(function (it) { if (seen[it.key]) throw new Error('صفان للمعلمة نفسها في التاريخ نفسه: ' + (it.d.teacher || it.d.staff || '')); seen[it.key] = 1; });
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sh = ss_().getSheetByName('records'), n = sh.getLastRow();
@@ -1029,7 +1044,7 @@ function api_bulk_(type, json) {
     items.forEach(function (it) {
       if (it.id && byId[it.id] == null) throw new Error('أحد السجلات حُذف أو تغيّر. أغلقي الجدول وافتحيه من جديد.');
       var at = it.id ? byId[it.id] : byKey[it.key];
-      if (at != null && byKey[it.key] != null && byKey[it.key] !== at) throw new Error('هذا السجل موجود من قبل: ' + (it.d.teacher || ''));
+      if (at != null && byKey[it.key] != null && byKey[it.key] !== at) throw new Error('هذا السجل موجود من قبل: ' + (it.d.teacher || it.d.staff || ''));
       if (at != null) {
         keepOld_(type, null, it.d, rows[at][2]);
         sh.getRange(at + 2, 3, 1, 1).setValue(JSON.stringify(it.d));
